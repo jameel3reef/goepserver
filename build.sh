@@ -17,6 +17,12 @@ esac
 
 echo "Building for: $OS/$ARCH"
 
+# Ensure the Go toolchain is available before attempting a build
+if ! command -v go >/dev/null 2>&1; then
+    echo "✗ Go toolchain not found in PATH. Install Go (https://go.dev/dl/) and retry."
+    exit 1
+fi
+
 
 # Set output filename
 if [ "$OS" = "darwin" ]; then
@@ -42,10 +48,13 @@ else
     CGO_ENABLED=0 go build -ldflags="-s -w" -o "$OUTPUT" ./cmd/goepserver/
 fi
 
-# Make the binary executable
+# Capture the build result immediately, before any other command overwrites $?
+BUILD_RC=$?
+
+# Make the binary executable (does not affect the build result check below)
 chmod +x "$OUTPUT" 2>/dev/null || true
 
-if [ $? -eq 0 ]; then
+if [ "$BUILD_RC" -eq 0 ] && [ -f "$OUTPUT" ]; then
     echo "✓ Build successful: $OUTPUT"
     echo ""
     echo "Binary size:"
