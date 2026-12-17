@@ -64,4 +64,33 @@ for sub in windows/attacking windows/enumeration linux/attacking linux/enumerati
     fi
 done
 
+# --- Refresh PEASS-ng to the latest upstream release -------------------------
+# The bundled linpeas.sh / winPEASx64.exe lag behind upstream (PEASS-ng ships
+# new privesc/CVE checks roughly weekly), so always overlay the newest release.
+# winPEAS.ps1 is the unmaintained PowerShell variant and is intentionally dropped.
+# Best-effort: an offline/unreachable GitHub must NOT fail the whole install.
+echo "Refreshing PEASS-ng (linpeas.sh, winPEASx64.exe) to the latest release..."
+rm -f "$DEST/windows/enumeration/winPEAS.ps1"
+
+set +e
+PEASS_JSON="$(curl -fsSL https://api.github.com/repos/peass-ng/PEASS-ng/releases/latest 2>/dev/null)"
+LIN_URL="$(printf '%s' "$PEASS_JSON" | grep -oE 'https://[^"]+/linpeas\.sh' | head -1)"
+WIN_URL="$(printf '%s' "$PEASS_JSON" | grep -oE 'https://[^"]+/winPEASx64\.exe' | head -1)"
+PEASS_OK=1
+if [ -n "$LIN_URL" ] && curl -fsSL "$LIN_URL" -o "$DEST/linux/enumeration/linpeas.sh.tmp" && [ -s "$DEST/linux/enumeration/linpeas.sh.tmp" ]; then
+    mv -f "$DEST/linux/enumeration/linpeas.sh.tmp" "$DEST/linux/enumeration/linpeas.sh"
+    chmod +x "$DEST/linux/enumeration/linpeas.sh"
+    echo "  linpeas.sh      -> $(basename "$(dirname "$LIN_URL")")"
+else
+    PEASS_OK=0; rm -f "$DEST/linux/enumeration/linpeas.sh.tmp"
+fi
+if [ -n "$WIN_URL" ] && curl -fsSL "$WIN_URL" -o "$DEST/windows/enumeration/winPEASx64.exe.tmp" && [ -s "$DEST/windows/enumeration/winPEASx64.exe.tmp" ]; then
+    mv -f "$DEST/windows/enumeration/winPEASx64.exe.tmp" "$DEST/windows/enumeration/winPEASx64.exe"
+    echo "  winPEASx64.exe  -> $(basename "$(dirname "$WIN_URL")")"
+else
+    PEASS_OK=0; rm -f "$DEST/windows/enumeration/winPEASx64.exe.tmp"
+fi
+[ "$PEASS_OK" -eq 0 ] && echo "  (could not reach PEASS-ng releases; kept the bundled LinWinTools copies)"
+set -e
+
 echo "LinWinTools successfully integrated into goepserver ($DEST)!"
